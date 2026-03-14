@@ -302,5 +302,13 @@ export function attachProxyToCarbonRequestClient(
   if (!proxy) {
     return rest;
   }
+  try {
+    const parsed = new URL(proxy);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return rest;
+    }
+  } catch {
+    return rest;
+  }
   return attachFetchToCarbonRequestClient(rest, wrapFetchWithAbortSignal(makeProxyFetch(proxy)));
 }

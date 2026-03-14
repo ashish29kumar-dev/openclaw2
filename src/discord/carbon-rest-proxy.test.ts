@@ -9,12 +9,14 @@ const {
   scheduleRateLimitMock,
   updateBucketFromHeadersMock,
   waitForBucketMock,
+  makeProxyFetchMock,
 } = vi.hoisted(() => {
   const globalFetchMock = vi.fn();
   const proxyFetchMock = vi.fn();
   const scheduleRateLimitMock = vi.fn();
   const updateBucketFromHeadersMock = vi.fn();
   const waitForBucketMock = vi.fn(async (_routeKey: string) => undefined);
+  const makeProxyFetchMock = vi.fn(() => proxyFetchMock);
 
   class DiscordError extends Error {
     status: number;
@@ -85,6 +87,7 @@ const {
     RateLimitError,
     RequestClient,
     globalFetchMock,
+    makeProxyFetchMock,
     proxyFetchMock,
     scheduleRateLimitMock,
     updateBucketFromHeadersMock,
@@ -99,7 +102,7 @@ vi.mock("@buape/carbon", () => ({
 }));
 
 vi.mock("../infra/net/proxy-fetch.js", () => ({
-  makeProxyFetch: vi.fn(() => proxyFetchMock),
+  makeProxyFetch: makeProxyFetchMock,
 }));
 
 vi.mock("../infra/fetch.js", () => ({
@@ -110,6 +113,7 @@ describe("carbon rest proxy", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", globalFetchMock);
     globalFetchMock.mockReset();
+    makeProxyFetchMock.mockClear().mockReturnValue(proxyFetchMock);
     proxyFetchMock.mockReset();
     scheduleRateLimitMock.mockReset();
     updateBucketFromHeadersMock.mockReset();
@@ -233,5 +237,33 @@ describe("carbon rest proxy", () => {
         },
       }),
     );
+  });
+
+  it("falls back to the unpatched request client when the proxy URL is malformed", async () => {
+    const { attachProxyToCarbonRequestClient } = await import("./carbon-rest-proxy.js");
+    const rest = new RequestClient("token-123");
+
+    const result = attachProxyToCarbonRequestClient(
+      rest as unknown as Parameters<typeof attachProxyToCarbonRequestClient>[0],
+      "bad-proxy",
+    );
+
+    expect(result).toBe(rest);
+    expect(makeProxyFetchMock).not.toHaveBeenCalled();
+    await expect(rest.get("/users/@me")).rejects.toThrow("unpatched");
+  });
+
+  it("falls back to the unpatched request client when the proxy protocol is unsupported", async () => {
+    const { attachProxyToCarbonRequestClient } = await import("./carbon-rest-proxy.js");
+    const rest = new RequestClient("token-123");
+
+    const result = attachProxyToCarbonRequestClient(
+      rest as unknown as Parameters<typeof attachProxyToCarbonRequestClient>[0],
+      "socks5://127.0.0.1:1080",
+    );
+
+    expect(result).toBe(rest);
+    expect(makeProxyFetchMock).not.toHaveBeenCalled();
+    await expect(rest.get("/users/@me")).rejects.toThrow("unpatched");
   });
 });
