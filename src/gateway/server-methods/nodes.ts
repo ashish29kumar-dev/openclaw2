@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { loadConfig } from "../../config/config.js";
-import { listDevicePairing } from "../../infra/device-pairing.js";
+import { approveDevicePairing, listDevicePairing } from "../../infra/device-pairing.js";
 import {
   approveNodePairing,
+  findPendingNodeByDeviceRequestId,
   listNodePairing,
   rejectNodePairing,
   renamePairedNode,
@@ -517,7 +518,22 @@ export const nodeHandlers: GatewayRequestHandlers = {
     }
     const { requestId } = params as { requestId: string };
     await respondUnavailableOnThrow(respond, async () => {
-      const approved = await approveNodePairing(requestId);
+      let approved = await approveNodePairing(requestId);
+      // If not found directly, the caller may have supplied a device request ID
+      // from the WS connect pairing flow. Resolve via the deviceRequestId linkage.
+      if (!approved) {
+        const linked = await findPendingNodeByDeviceRequestId(requestId);
+        if (linked) {
+          approved = await approveNodePairing(linked.requestId);
+          // Also approve the originating device pairing request so the node
+          // can reconnect successfully.
+          void approveDevicePairing(requestId).catch((err) => {
+            context.logGateway.warn(
+              `failed to approve device pairing ${requestId}: ${err}`,
+            );
+          });
+        }
+      }
       if (!approved) {
         respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, "unknown requestId"));
         return;
