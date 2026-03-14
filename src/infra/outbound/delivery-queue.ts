@@ -429,6 +429,11 @@ const PERMANENT_ERROR_PATTERNS: readonly RegExp[] = [
   /recipient is not a valid/i,
   /outbound not configured for channel/i,
   /ambiguous discord recipient/i,
+  /message is too long/i,
+  /character limit exceeded/i,
+  // HTTP 4xx client errors (except 429 rate-limit) are permanent — the request
+  // itself is invalid and retrying won't change the outcome.
+  /\bstatus(?:\s+code)?:?\s*4(?!29)\d{2}\b/i,
 ];
 
 export function isPermanentDeliveryError(error: string): boolean {
