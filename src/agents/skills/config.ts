@@ -84,12 +84,17 @@ export function shouldIncludeSkill(params: {
   if (!isBundledSkillAllowed(entry, allowBundled)) {
     return false;
   }
+  // When sandbox mode is active, binaries are checked inside the sandbox
+  // container at runtime, not on the gateway host. Bypass the bins check so
+  // skills aren't incorrectly blocked by the gateway's PATH.
+  const sandboxMode = config?.agents?.defaults?.sandbox?.mode;
+  const sandboxEnabled = sandboxMode !== undefined && sandboxMode !== "off";
   return evaluateRuntimeEligibility({
     os: entry.metadata?.os,
     remotePlatforms: eligibility?.remote?.platforms,
     always: entry.metadata?.always,
     requires: entry.metadata?.requires,
-    hasBin: hasBinary,
+    hasBin: sandboxEnabled ? () => true : hasBinary,
     hasRemoteBin: eligibility?.remote?.hasBin,
     hasAnyRemoteBin: eligibility?.remote?.hasAnyBin,
     hasEnv: (envName) =>
