@@ -458,6 +458,18 @@ export async function runPreparedReply(
     resolvedQueue.mode === "followup" ||
     resolvedQueue.mode === "collect" ||
     resolvedQueue.mode === "steer-backlog";
+  // Defense-in-depth: filter self-authored messages before they enter the
+  // steer/followup replay path.  The channel preflight normally blocks these,
+  // but if that check was bypassed (e.g. botUserId lookup failed) the message
+  // can survive into the queue.  Dropping it here prevents self-reply loops.
+  const botUserId = ctx.BotUserId;
+  if (botUserId && sessionCtx.SenderId && sessionCtx.SenderId === botUserId) {
+    logVerbose(
+      "get-reply-run: drop self-authored message before replay (senderId matches botUserId)",
+    );
+    typing.cleanup();
+    return undefined;
+  }
   const authProfileId = await resolveSessionAuthProfileOverride({
     cfg,
     provider,
