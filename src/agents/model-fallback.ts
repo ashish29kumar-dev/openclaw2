@@ -275,6 +275,12 @@ function resolveFallbackCandidates(params: {
   const modelRaw = String(params.model ?? "").trim() || defaultModel;
   const normalizedPrimary = normalizeModelRef(providerRaw, modelRaw);
   const configuredPrimary = normalizeModelRef(defaultProvider, defaultModel);
+
+  if (!sameModelCandidate(normalizedPrimary, configuredPrimary)) {
+    // Session has a model override — use it as the primary fallback candidate
+    return [normalizedPrimary];
+  }
+
   const aliasIndex = buildModelAliasIndex({
     cfg: params.cfg ?? {},
     defaultProvider,
