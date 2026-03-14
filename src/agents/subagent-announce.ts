@@ -821,6 +821,7 @@ async function sendSubagentAnnounceDirectly(params: {
               sourceTool: params.sourceTool ?? "subagent_announce",
             },
             idempotencyKey: params.directIdempotencyKey,
+            disableMessageTool: shouldDeliverExternally,
           },
           expectFinal: true,
           timeoutMs: announceTimeoutMs,
