@@ -1121,6 +1121,41 @@ export function renderApp(state: AppViewState) {
                     updateConfigFormValue(state, ["agents", "list", index, "skills"], []);
                   },
                   onModelChange: (agentId, modelId) => {
+                    const defaultId = state.agentsList?.defaultId;
+                    const isDefaultAgent = Boolean(defaultId && agentId === defaultId);
+
+                    if (isDefaultAgent) {
+                      const defaultsPath = ["agents", "defaults", "model"];
+                      if (!modelId) {
+                        removeConfigFormValue(state, defaultsPath);
+                        const overrideIdx = findAgentIndex(agentId);
+                        if (overrideIdx >= 0) {
+                          removeConfigFormValue(state, ["agents", "list", overrideIdx, "model"]);
+                        }
+                        return;
+                      }
+                      const currentConfig = getCurrentConfigValue() as {
+                        agents?: { defaults?: { model?: unknown } };
+                      } | null;
+                      const existing = currentConfig?.agents?.defaults?.model;
+                      if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+                        const fallbacks = (existing as { fallbacks?: unknown }).fallbacks;
+                        const next = {
+                          primary: modelId,
+                          ...(Array.isArray(fallbacks) ? { fallbacks } : {}),
+                        };
+                        updateConfigFormValue(state, defaultsPath, next);
+                      } else {
+                        updateConfigFormValue(state, defaultsPath, modelId);
+                      }
+                      // Clear any per-agent model override so the defaults value takes effect
+                      const overrideIndex = findAgentIndex(agentId);
+                      if (overrideIndex >= 0) {
+                        removeConfigFormValue(state, ["agents", "list", overrideIndex, "model"]);
+                      }
+                      return;
+                    }
+
                     const index = modelId ? ensureAgentIndex(agentId) : findAgentIndex(agentId);
                     if (index < 0) {
                       return;
