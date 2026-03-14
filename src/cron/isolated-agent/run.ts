@@ -206,6 +206,7 @@ export async function runCronIsolatedAgentTurn(params: {
   message: string;
   abortSignal?: AbortSignal;
   signal?: AbortSignal;
+  onExecutionStart?: () => void;
   sessionKey: string;
   agentId?: string;
   lane?: string;
@@ -633,6 +634,7 @@ export async function runCronIsolatedAgentTurn(params: {
             disableMessageTool: toolPolicy.disableMessageTool,
             allowTransientCooldownProbe: runOptions?.allowTransientCooldownProbe,
             abortSignal,
+            onLaneAcquired: params.onExecutionStart,
             bootstrapPromptWarningSignaturesSeen,
             bootstrapPromptWarningSignature,
           });
