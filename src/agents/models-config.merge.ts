@@ -180,7 +180,7 @@ function shouldPreserveExistingApiKey(params: {
 }): boolean {
   const { providerKey, existing, nextEntry, secretRefManagedProviders } = params;
   const nextApiKey = typeof nextEntry.apiKey === "string" ? nextEntry.apiKey : "";
-  if (nextApiKey && isNonSecretApiKeyMarker(nextApiKey)) {
+  if (nextApiKey) {
     return false;
   }
   return (
@@ -203,6 +203,11 @@ function shouldPreserveExistingBaseUrl(params: {
     typeof existing.baseUrl !== "string" ||
     existing.baseUrl.length === 0
   ) {
+    return false;
+  }
+
+  const nextBaseUrl = typeof nextEntry.baseUrl === "string" ? nextEntry.baseUrl : "";
+  if (nextBaseUrl) {
     return false;
   }
 
