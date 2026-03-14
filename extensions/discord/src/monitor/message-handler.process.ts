@@ -296,7 +296,7 @@ export async function processDiscordMessage(ctx: DiscordMessagePreflightContext)
     threadLabel = threadName
       ? `Discord thread #${normalizeDiscordSlug(parentName)} › ${threadName}`
       : `Discord thread #${normalizeDiscordSlug(parentName)}`;
-    if (threadParentId) {
+    if (threadParentId && discordConfig?.thread?.inheritParent) {
       parentSessionKey = buildAgentSessionKey({
         agentId: route.agentId,
         channel: route.channel,
@@ -379,7 +379,9 @@ export async function processDiscordMessage(ctx: DiscordMessagePreflightContext)
     ReplyToId: replyContext?.id,
     ReplyToBody: replyContext?.body,
     ReplyToSender: replyContext?.sender,
-    ParentSessionKey: autoThreadContext?.ParentSessionKey ?? threadKeys.parentSessionKey,
+    ParentSessionKey: discordConfig?.thread?.inheritParent
+      ? (autoThreadContext?.ParentSessionKey ?? threadKeys.parentSessionKey)
+      : undefined,
     MessageThreadId: threadChannel?.id ?? autoThreadContext?.createdThreadId ?? undefined,
     ThreadStarterBody: threadStarterBody,
     ThreadLabel: threadLabel,
