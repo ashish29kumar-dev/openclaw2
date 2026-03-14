@@ -15,6 +15,13 @@ export function isAssistantMessageWithContent(message: AgentMessage): message is
 /**
  * Strip all `type: "thinking"` content blocks from assistant messages.
  *
+ * When `options.preserveLatestSignature` is true, thinking blocks on the
+ * **latest** assistant message that carry a `thinkingSignature` are kept
+ * (with the `thinking` text redacted) so that Anthropic Claude endpoints can
+ * validate signature continuity on follow-up turns.  Thinking blocks without
+ * a signature and all thinking blocks in earlier assistant messages are
+ * removed entirely.
+ *
  * If an assistant message becomes empty after stripping, it is replaced with
  * a synthetic `{ type: "text", text: "" }` block to preserve turn structure
  * (some providers require strict user/assistant alternation).
@@ -22,20 +29,45 @@ export function isAssistantMessageWithContent(message: AgentMessage): message is
  * Returns the original array reference when nothing was changed (callers can
  * use reference equality to skip downstream work).
  */
-export function dropThinkingBlocks(messages: AgentMessage[]): AgentMessage[] {
+export function dropThinkingBlocks(
+  messages: AgentMessage[],
+  options?: { preserveLatestSignature?: boolean },
+): AgentMessage[] {
+  const preserveLatest = options?.preserveLatestSignature === true;
+
+  // Find the last assistant message index so we can preserve its signatures.
+  let lastAssistantIdx = -1;
+  if (preserveLatest) {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (isAssistantMessageWithContent(messages[i]!)) {
+        lastAssistantIdx = i;
+        break;
+      }
+    }
+  }
+
   let touched = false;
   const out: AgentMessage[] = [];
-  for (const msg of messages) {
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]!;
     if (!isAssistantMessageWithContent(msg)) {
       out.push(msg);
       continue;
     }
+    const isLatest = preserveLatest && i === lastAssistantIdx;
     const nextContent: AssistantContentBlock[] = [];
     let changed = false;
     for (const block of msg.content) {
       if (block && typeof block === "object" && (block as { type?: unknown }).type === "thinking") {
-        touched = true;
-        changed = true;
+        if (isLatest && (block as { thinkingSignature?: unknown }).thinkingSignature) {
+          // Preserve the block structure and signature; redact thinking text.
+          nextContent.push({ ...block, thinking: "" } as AssistantContentBlock);
+          touched = true;
+          changed = true;
+        } else {
+          touched = true;
+          changed = true;
+        }
         continue;
       }
       nextContent.push(block);
