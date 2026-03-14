@@ -685,7 +685,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
   const invocationCwd = tryResolveInvocationCwd();
 
   const timeoutMs = parseTimeoutMsOrExit(opts.timeout);
-  const shouldRestart = opts.restart !== false;
+  let shouldRestart = opts.restart !== false;
   if (timeoutMs === null) {
     return;
   }
@@ -883,6 +883,9 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
       if (loaded) {
         restartScriptPath = await prepareRestartScript(process.env, gatewayPort);
         refreshGatewayServiceEnv = true;
+      } else {
+        // Service not installed — skip restart to avoid starting a new gateway on non-gateway nodes.
+        shouldRestart = false;
       }
     } catch {
       // Ignore errors during pre-check; fallback to standard restart
