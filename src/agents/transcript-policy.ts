@@ -5,7 +5,6 @@ import {
   isOpenAiProviderFamily,
   preservesAnthropicThinkingSignatures,
   resolveTranscriptToolCallIdMode,
-  shouldDropThinkingBlocksForModel,
   shouldSanitizeGeminiThoughtSignaturesForModel,
   supportsOpenAiCompatTurnValidation,
 } from "./provider-capabilities.js";
@@ -80,10 +79,10 @@ export function resolveTranscriptPolicy(params: {
     });
   const requiresOpenAiCompatibleToolIdSanitization = params.modelApi === "openai-completions";
 
-  // Anthropic Claude endpoints can reject replayed `thinking` blocks unless the
-  // original signatures are preserved byte-for-byte. Drop them at send-time to
-  // keep persisted sessions usable across follow-up turns.
-  const dropThinkingBlocks = shouldDropThinkingBlocksForModel({ provider, modelId });
+  // Only Anthropic's API understands thinking blocks. Drop them for every
+  // other provider so that switching from Claude to a non-Anthropic model
+  // (GPT, Gemini, etc.) does not send unsupported content.
+  const dropThinkingBlocks = !isAnthropic;
 
   const needsNonImageSanitize =
     isGoogle || isAnthropic || isMistral || shouldSanitizeGeminiThoughtSignaturesForProvider;
