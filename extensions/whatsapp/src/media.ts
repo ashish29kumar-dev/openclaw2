@@ -131,6 +131,19 @@ async function assertLocalMediaAllowed(
       return;
     }
   }
+
+  // On macOS, /tmp is a symlink to /private/tmp. os.tmpdir() returns
+  // /var/folders/…/T which doesn't match /private/tmp — add it as a
+  // fallback root so files copied to /tmp are accepted.
+  if (process.platform === "darwin") {
+    const privateTmpRoots = ["/private/tmp", "/tmp"];
+    for (const tmpRoot of privateTmpRoots) {
+      if (resolved === tmpRoot || resolved.startsWith(tmpRoot + path.sep)) {
+        return;
+      }
+    }
+  }
+
   throw new LocalMediaAccessError(
     "path-not-allowed",
     `Local media path is not under an allowed directory: ${mediaPath}`,
