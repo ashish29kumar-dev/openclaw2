@@ -125,12 +125,15 @@ export function createBlockReplyDeliveryHandler(params: {
     // Use pipeline if available (block streaming enabled), otherwise send directly.
     if (params.blockStreamingEnabled && params.blockReplyPipeline) {
       params.blockReplyPipeline.enqueue(blockPayload);
-    } else if (params.blockStreamingEnabled) {
-      // Send directly when flushing before tool execution (no pipeline but streaming enabled).
-      // Track sent key to avoid duplicate in final payloads.
-      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
+    } else {
+      // Send directly when the pipeline is unavailable.  This covers two cases:
+      // 1. Block streaming is on but the pipeline was already torn down (pre-tool flush).
+      // 2. Block streaming is off (e.g. Mattermost edit-in-place) but we still need
+      //    to deliver at message_end / tool-execution boundaries so multi-turn
+      //    responses are not batched until the very end (#43020).
+      // Deliver first, then record the key so a failed send is not suppressed later.
       await params.onBlockReply(blockPayload);
+      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
     }
-    // When streaming is disabled entirely, blocks are accumulated in final text instead.
   };
 }
