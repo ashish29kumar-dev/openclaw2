@@ -266,7 +266,7 @@ export function loadSessionStore(
     });
   }
 
-  return structuredClone(store);
+  return JSON.parse(JSON.stringify(store));
 }
 
 export function readSessionUpdatedAt(params: {
