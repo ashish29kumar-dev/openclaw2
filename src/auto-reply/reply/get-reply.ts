@@ -302,6 +302,22 @@ export async function getReplyFromConfig(
     });
   };
 
+  // Daily/scheduled resets bypass command handling, so hooks are never
+  // emitted for them.  Detect this case (new session without an explicit
+  // /new or /reset command) and emit hooks so session-memory flush runs.
+  if (isNewSession && !resetTriggered && previousSessionEntry && command.isAuthorizedSender) {
+    void emitResetCommandHooks({
+      action: "new",
+      ctx,
+      cfg,
+      command,
+      sessionKey,
+      sessionEntry,
+      previousSessionEntry,
+      workspaceDir,
+    }).catch(() => {});
+  }
+
   const inlineActionResult = await handleInlineActions({
     ctx,
     sessionCtx,
