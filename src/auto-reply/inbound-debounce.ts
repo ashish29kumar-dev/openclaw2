@@ -1,5 +1,56 @@
 import type { OpenClawConfig } from "../config/config.js";
 import type { InboundDebounceByProvider } from "../config/types.messages.js";
+import { resolveGlobalMap } from "../shared/global-singleton.js";
+
+/**
+ * Global registry of all active inbound debouncers so they can be flushed
+ * collectively during gateway restart (SIGUSR1). Each debouncer registers
+ * itself on creation and deregisters after the next global flush sweep.
+ */
+type DebouncerFlushHandle = {
+  getPendingBufferCount: () => number;
+  flushAll: () => Promise<void>;
+};
+const INBOUND_DEBOUNCERS_KEY = Symbol.for("openclaw.inboundDebouncers");
+const INBOUND_DEBOUNCERS = resolveGlobalMap<symbol, DebouncerFlushHandle>(INBOUND_DEBOUNCERS_KEY);
+
+/**
+ * Clear the global debouncer registry. Intended for test cleanup only.
+ */
+export function clearInboundDebouncerRegistry(): void {
+  INBOUND_DEBOUNCERS.clear();
+}
+
+export function getPendingInboundDebounceBufferCount(): number {
+  return [...INBOUND_DEBOUNCERS.values()].reduce(
+    (count, handle) => count + handle.getPendingBufferCount(),
+    0,
+  );
+}
+
+/**
+ * Flush all registered inbound debouncers immediately. Called during SIGUSR1
+ * restart to push buffered messages into the session before reinitializing.
+ * Returns the number of pending debounce buffers that existed when the flush
+ * started so restart logic can skip followup draining when there was no work.
+ */
+export async function flushAllInboundDebouncers(): Promise<number> {
+  const entries = [...INBOUND_DEBOUNCERS.entries()];
+  if (entries.length === 0) {
+    return 0;
+  }
+  const pendingBufferCount = getPendingInboundDebounceBufferCount();
+  await Promise.all(
+    entries.map(async ([key, handle]) => {
+      try {
+        await handle.flushAll();
+      } finally {
+        INBOUND_DEBOUNCERS.delete(key);
+      }
+    }),
+  );
+  return pendingBufferCount;
+}
 
 const resolveMs = (value: unknown): number | undefined => {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -119,10 +170,28 @@ export function createInboundDebouncer<T>(params: InboundDebounceCreateParams<T>
       return;
     }
 
-    const buffer: DebounceBuffer<T> = { items: [item], timeout: null, debounceMs };
+    const buffer: DebounceBuffer<T> = {
+      items: [item],
+      timeout: null,
+      debounceMs,
+    };
     buffers.set(key, buffer);
     scheduleFlush(key, buffer);
   };
 
-  return { enqueue, flushKey };
+  const flushAll = async () => {
+    const keys = [...buffers.keys()];
+    for (const key of keys) {
+      await flushKey(key);
+    }
+  };
+
+  // Register in global registry for SIGUSR1 flush.
+  const registryKey = Symbol();
+  INBOUND_DEBOUNCERS.set(registryKey, {
+    getPendingBufferCount: () => buffers.size,
+    flushAll,
+  });
+
+  return { enqueue, flushKey, flushAll };
 }
