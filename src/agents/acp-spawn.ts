@@ -42,10 +42,7 @@ import {
   parseAgentSessionKey,
 } from "../routing/session-key.js";
 import { deliveryContextFromSession, normalizeDeliveryContext } from "../utils/delivery-context.js";
-import {
-  isDeliverableMessageChannel,
-  isInternalMessageChannel,
-} from "../utils/message-channel.js";
+import { isDeliverableMessageChannel, isInternalMessageChannel } from "../utils/message-channel.js";
 import {
   type AcpSpawnParentRelayHandle,
   resolveAcpSpawnStreamLogPath,
@@ -828,16 +825,22 @@ export async function spawnAcpDirect(
     };
   }
 
-  registerAcpSubagentRun({
-    runId: childRunId,
-    childSessionKey: sessionKey,
-    requesterSessionKey: requesterInternalKey,
-    requesterOrigin,
-    task: params.task,
-    label: params.label,
-    spawnMode,
-    cfg,
-  });
+  // When useExternalRunDelivery is active, the gateway handles delivery directly
+  // via deliver=true. Skip registerSubagentRun to avoid triggering the announce
+  // mechanism, which would read empty chat.history ("(no output)") and cause the
+  // main agent to redundantly re-analyze the task.
+  if (!useExternalRunDelivery) {
+    registerAcpSubagentRun({
+      runId: childRunId,
+      childSessionKey: sessionKey,
+      requesterSessionKey: requesterInternalKey,
+      requesterOrigin,
+      task: params.task,
+      label: params.label,
+      spawnMode,
+      cfg,
+    });
+  }
   return {
     status: "accepted",
     childSessionKey: sessionKey,
