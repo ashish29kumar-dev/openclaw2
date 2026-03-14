@@ -366,6 +366,8 @@ export type PluginAudioTranscriptionRequest = {
   mime?: string;
   model?: string;
   language?: string;
+  prompt?: string;
+  query?: Record<string, unknown>;
   timeoutMs: number;
   apiKey: string;
   baseUrl?: string;
@@ -377,7 +379,7 @@ export type PluginVideoDescriptionRequest = {
   buffer: Buffer;
   fileName: string;
   mime?: string;
-  model: string;
+  model?: string;
   prompt?: string;
   timeoutMs: number;
   apiKey: string;
