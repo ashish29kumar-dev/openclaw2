@@ -155,6 +155,8 @@ export const resolveEnforceFinalTag = (run: FollowupRun["run"], provider: string
   Boolean(run.enforceFinalTag || isReasoningTagProvider(provider));
 
 export function resolveModelFallbackOptions(run: FollowupRun["run"]) {
+  const fallbackAttemptTimeoutSeconds =
+    run.config?.agents?.defaults?.fallbackAttemptTimeoutSeconds ?? 120;
   return {
     cfg: run.config,
     provider: run.provider,
@@ -165,6 +167,7 @@ export function resolveModelFallbackOptions(run: FollowupRun["run"]) {
       agentId: run.agentId,
       sessionKey: run.sessionKey,
     }),
+    attemptTimeoutMs: fallbackAttemptTimeoutSeconds * 1000,
   };
 }
 

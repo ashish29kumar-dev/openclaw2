@@ -207,6 +207,8 @@ export type AgentDefaultsConfig = {
   /** Human-like delay between block replies. */
   humanDelay?: HumanDelayConfig;
   timeoutSeconds?: number;
+  /** Per-candidate timeout in seconds for model fallback attempts (default: 120). Only applies when fallback candidates exist; the last candidate always uses the remaining session budget. */
+  fallbackAttemptTimeoutSeconds?: number;
   /** Max inbound media size in MB for agent-visible attachments (text note or future image attach). */
   mediaMaxMb?: number;
   /**
