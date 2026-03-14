@@ -21,6 +21,7 @@ import {
   uploadStickerDiscord,
 } from "../../../extensions/discord/src/send.js";
 import type { DiscordActionConfig } from "../../config/config.js";
+import { readSnakeCaseParamRaw } from "../../param-key.js";
 import {
   type ActionGate,
   jsonResult,
@@ -334,6 +335,10 @@ export async function handleDiscordGuildAction(
         integer: true,
       });
       const availableTags = parseAvailableTags(params.availableTags);
+      const rawAppliedTags = readSnakeCaseParamRaw(params, "appliedTags");
+      const appliedTags = Array.isArray(rawAppliedTags) && rawAppliedTags.length === 0
+        ? []
+        : readStringArrayParam(params, "appliedTags");
       const editPayload = {
         channelId,
         name: name ?? undefined,
@@ -346,6 +351,7 @@ export async function handleDiscordGuildAction(
         locked,
         autoArchiveDuration: autoArchiveDuration ?? undefined,
         availableTags,
+        appliedTags: appliedTags ?? undefined,
       };
       const channel = accountId
         ? await editChannelDiscord(editPayload, { accountId })
