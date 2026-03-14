@@ -10,7 +10,11 @@ import {
   resolveStorePath,
 } from "../../../../../src/config/sessions.js";
 
-export function resolveGroupPolicyFor(cfg: ReturnType<typeof loadConfig>, conversationId: string) {
+export function resolveGroupPolicyFor(
+  cfg: ReturnType<typeof loadConfig>,
+  conversationId: string,
+  accountId?: string | null,
+) {
   const groupId = resolveGroupSessionKey({
     From: conversationId,
     ChatType: "group",
@@ -26,6 +30,7 @@ export function resolveGroupPolicyFor(cfg: ReturnType<typeof loadConfig>, conver
     cfg,
     channel: "whatsapp",
     groupId: groupId ?? conversationId,
+    accountId,
     hasGroupAllowFrom,
   });
 }
