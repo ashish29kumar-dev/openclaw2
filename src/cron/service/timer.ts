@@ -73,14 +73,26 @@ export async function executeJobCoreWithTimeout(
 
   const runAbortController = new AbortController();
   let timeoutId: NodeJS.Timeout | undefined;
+  let rejectTimeout: ((err: Error) => void) | undefined;
+
+  // Deferred: start the timer only once execution actually begins (after
+  // lane acquisition for isolated jobs) so queue wait time is not charged
+  // against the configured timeout budget.
+  const startExecutionTimer = () => {
+    if (timeoutId !== undefined) {
+      return;
+    }
+    timeoutId = setTimeout(() => {
+      runAbortController.abort(timeoutErrorMessage());
+      rejectTimeout?.(new Error(timeoutErrorMessage()));
+    }, jobTimeoutMs);
+  };
+
   try {
     return await Promise.race([
-      executeJobCore(state, job, runAbortController.signal),
+      executeJobCore(state, job, runAbortController.signal, startExecutionTimer),
       new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          runAbortController.abort(timeoutErrorMessage());
-          reject(new Error(timeoutErrorMessage()));
-        }, jobTimeoutMs);
+        rejectTimeout = reject;
       }),
     ]);
   } finally {
@@ -1006,6 +1018,7 @@ export async function executeJobCore(
   state: CronServiceState,
   job: CronJob,
   abortSignal?: AbortSignal,
+  onExecutionStart?: () => void,
 ): Promise<
   CronRunOutcome & CronRunTelemetry & { delivered?: boolean; deliveryAttempted?: boolean }
 > {
@@ -1039,6 +1052,7 @@ export async function executeJobCore(
     return resolveAbortError();
   }
   if (job.sessionTarget === "main") {
+    onExecutionStart?.();
     const text = resolveJobPayloadTextForMain(job);
     if (!text) {
       const kind = job.payload.kind;
@@ -1134,6 +1148,7 @@ export async function executeJobCore(
     job,
     message: job.payload.message,
     abortSignal,
+    onExecutionStart,
   });
 
   if (abortSignal?.aborted) {
